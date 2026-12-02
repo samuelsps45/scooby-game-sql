@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#1b0b3a">
+<title>Scooby-Doo: O Mistério do Banco de Dados</title>
+<link rel="icon" href="../assets/img/logo.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bangers&family=Fredoka:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="../css/style.css?v=3">
+<!-- sql.js: SQLite compilado para WebAssembly -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/sql.js/1.10.3/sql-wasm.js"></script>
+</head>
+<body>
+<a class="pular-link" href="#app">Pular para o conteúdo</a>
+<button id="btn-config" class="btn-icone" data-acao="config" aria-label="Ajustes: volume, legendas e acessibilidade" title="Ajustes">⚙</button>
+
+<main id="app" tabindex="-1">
+
+  <!-- MENU INICIAL -->
+  <section id="tela-menu" class="tela ativa">
+    <div class="hero">
+      <div class="hero-topo">
+        <img class="logo" src="../assets/img/logo.svg" alt="">
+        <h1><span class="t1">Scooby-Doo</span><span class="t2">O Mistério do Banco de Dados</span></h1>
+        <p class="sub">Resolva um caso de verdade usando SQL.</p>
+      </div>
+      <div id="menu-fantasma" class="fantasminha" aria-hidden="true"></div>
+      <div class="hero-base">
+        <div id="menu-equipe" class="equipe" aria-hidden="true"></div>
+        <div class="menu-botoes">
+          <button class="btn grande primario" data-acao="novo">🔦 Nova aventura</button>
+          <button class="btn grande verde" data-acao="continuar"><span id="menu-continuar">🗺️ Continuar aventura</span></button>
+          <button class="btn grande claro" data-acao="ajuda">📖 Como jogar e guia de SQL</button>
+        </div>
+        <p id="status-sql" class="status pilula">Carregando o banco de dados…</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- CUTSCENE: clique no palco, Enter/Espaço avançam; Esc pula -->
+  <section id="tela-cena" class="tela">
+    <div id="cena-palco" class="cena-palco" data-acao="proxfala">
+      <div id="cena-abertura" class="abertura" hidden><p id="cena-abertura-texto"></p></div>
+      <div id="cena-atores" class="atores"></div>
+    </div>
+    <div id="cena-balao" class="balao">
+      <strong id="cena-nome"></strong>
+      <p id="cena-texto" aria-live="polite"></p>
+      <div class="balao-rodape">
+        <span id="cena-progresso" class="status"></span>
+        <button class="btn pequeno claro" data-acao="pular">Pular cena (Esc)</button>
+        <button id="cena-prox" class="btn" data-acao="proxfala">Próximo ▶</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- MAPA DE FASES -->
+  <section id="tela-mapa" class="tela">
+    <header class="barra">
+      <button class="btn pequeno claro" data-acao="menu">← Menu</button>
+      <h2>Mapa do mistério</h2>
+      <span class="pontos">⭐ <b id="mapa-pontos">0</b></span>
+    </header>
+    <div id="progresso-geral" class="progresso-geral"></div>
+    <button id="btn-proxima" class="btn grande primario" data-acao="proxima">▶ Começar</button>
+    <div id="mapa-fases"></div>
+    <div class="linha-botoes">
+      <button class="btn claro" data-acao="caderno">📓 Caderno de evidências</button>
+      <button class="btn claro" data-acao="restaurar">↺ Restaurar investigação</button>
+    </div>
+  </section>
+
+  <!-- MISSÃO -->
+  <section id="tela-desafio" class="tela">
+    <header class="barra">
+      <button class="btn pequeno claro" data-acao="mapa">← Mapa</button>
+      <h2 id="d-fase"></h2>
+      <span class="pontos">⭐ <b id="d-pontos">0</b></span>
+    </header>
+    <div id="barra-missao"></div>
+    <div id="mentor" class="mentor">
+      <div id="mentor-av" class="mini"></div>
+      <div class="balao-mini"><b id="mentor-nome"></b><p id="mentor-fala"></p></div>
+    </div>
+    <article class="card">
+      <h3 id="d-titulo"></h3>
+      <p id="d-historia"></p>
+      <p class="objetivo">🎯 <b>Objetivo:</b> <span id="d-objetivo"></span></p>
+      <p class="conceito">📚 <span id="d-conceito"></span></p>
+      <p id="d-dica" class="dica" hidden></p>
+    </article>
+
+    <div id="terminal" class="terminal">
+      <div class="term-barra"><span class="pt r"></span><span class="pt a"></span><span class="pt v"></span>
+        <span class="term-titulo">terminal.sql · investigacao.db</span><span id="term-estado" class="term-estado">● pronto</span></div>
+      <label for="sql" class="sr">Seu comando SQL</label>
+      <div class="term-corpo"><span class="prompt" aria-hidden="true">sql&gt;</span>
+        <textarea id="sql" rows="3" spellcheck="false" autocapitalize="off" autocomplete="off" placeholder="Digite seu comando aqui (Ctrl + Enter executa)"></textarea></div>
+      <div id="chips" class="chips" role="group" aria-label="Atalhos de palavras SQL"></div>
+      <div class="term-acoes">
+        <button class="btn verde" data-acao="executar">▶ Executar</button>
+        <button class="btn claro" data-acao="dica">💡 Dica (−20 pts)</button>
+        <button class="btn claro" data-acao="tabelas">🗃️ Ver tabelas</button>
+        <button class="btn claro" data-acao="desfazer">↩ Desfazer missão</button>
+        <button class="btn claro" data-acao="limpar">🧹 Limpar</button>
+      </div>
+    </div>
+    <p id="mensagem" class="mensagem" role="status" aria-live="polite"></p>
+    <div id="resultado" class="resultado"></div>
+    <div id="painel-tabelas" hidden></div>
+    <p class="status">Os comandos alteram o banco real da investigação, e a missão é conferida a cada execução. Errou algo? Use "Desfazer missão". Alt + ↑/↓ navega pelo histórico.</p>
+  </section>
+
+  <!-- GUIA / AJUDA -->
+  <section id="tela-ajuda" class="tela">
+    <header class="barra">
+      <button class="btn pequeno claro" data-acao="menu">← Menu</button>
+      <h2>Como jogar</h2><span></span>
+    </header>
+    <article class="card">
+      <p>Você é o novo detetive de bancos de dados da equipe. O jogo tem 3 níveis e 19 missões. Em cada uma, leia a situação, cumpra o objetivo digitando SQL no terminal e clique em <b>Executar</b>. O comando roda num banco SQLite real e a missão é conferida automaticamente.</p>
+      <p>Cada missão vale até 100 pontos (−10 por tentativa que não cumpre o objetivo, −20 pela dica, mínimo 30). Só avança quem conclui a missão anterior, e o nível seguinte só abre com o nível atual completo.</p>
+      <p>Proteções: <code>DROP</code> em tabelas existentes, <code>UPDATE</code>/<code>DELETE</code> sem <code>WHERE</code> e <code>PRAGMA</code> são bloqueados. <b>Desfazer missão</b> volta ao início da missão e <b>Restaurar investigação</b> (no mapa) reinicia tudo. O botão ⚙ ajusta volume, legendas, contraste e tamanho do texto.</p>
+    </article>
+    <article class="card">
+      <h3>Guia rápido de SQL</h3>
+      <div class="rolagem" tabindex="0" role="region" aria-label="Guia de comandos SQL"><table>
+        <thead><tr><th scope="col">Comando</th><th scope="col">Para que serve</th></tr></thead>
+        <tbody>
+        <tr><td><code>CREATE TABLE t (id INTEGER PRIMARY KEY, nome TEXT);</code></td><td>Cria tabela com chave primária</td></tr>
+        <tr><td><code>FOREIGN KEY (col) REFERENCES outra(id)</code></td><td>Liga a coluna a outra tabela</td></tr>
+        <tr><td><code>SELECT col AS apelido FROM t WHERE ...;</code></td><td>Consulta, renomeia colunas e filtra</td></tr>
+        <tr><td><code>=, &lt;&gt;, &lt;, &gt;, &lt;=, &gt;=, AND, OR, NOT</code></td><td>Operadores de comparação e lógicos</td></tr>
+        <tr><td><code>ORDER BY col DESC LIMIT 3;</code></td><td>Ordena e limita o número de linhas</td></tr>
+        <tr><td><code>INSERT INTO t (c1, c2) VALUES (1, 'a');</code></td><td>Insere uma linha</td></tr>
+        <tr><td><code>UPDATE t SET col = 'x' WHERE ...;</code></td><td>Altera linhas (sempre com WHERE)</td></tr>
+        <tr><td><code>DELETE FROM t WHERE ...;</code></td><td>Remove linhas (sempre com WHERE)</td></tr>
+        <tr><td><code>SELECT col, COUNT(*) FROM t GROUP BY col;</code></td><td>Agrupa e resume (COUNT, SUM, AVG, MIN, MAX)</td></tr>
+        <tr><td><code>SELECT DISTINCT col FROM t;</code></td><td>Remove repetições</td></tr>
+        <tr><td><code>FROM a JOIN b ON a.col = b.id</code></td><td>Une duas tabelas</td></tr>
+        <tr><td><code>CREATE VIEW nome AS SELECT ...;</code></td><td>Salva uma consulta como tabela virtual</td></tr>
+        </tbody></table></div>
+    </article>
+  </section>
+
+  <!-- CADERNO DE EVIDÊNCIAS -->
+  <section id="tela-caderno" class="tela">
+    <header class="barra">
+      <button class="btn pequeno claro" data-acao="mapa">← Mapa</button>
+      <h2>Caderno de evidências</h2><span></span>
+    </header>
+    <div id="caderno-lista"></div>
+  </section>
+
+  <!-- FINAL -->
+  <section id="tela-final" class="tela">
+    <h1 class="titulo-final">🏆 Caso encerrado!</h1>
+    <div id="f-equipe" class="equipe"></div>
+    <article class="card centro">
+      <p>Pontuação final:</p>
+      <p class="grande-num">⭐ <span id="f-pontos">0</span> / 1900</p>
+      <p id="f-rank"></p>
+    </article>
+    <article id="f-dossie" class="card"></article>
+    <div class="menu-botoes">
+      <button class="btn grande verde" data-acao="mapa">🗺️ Rever o mapa e o caderno</button>
+      <button class="btn grande claro" data-acao="reiniciar">🔄 Jogar de novo</button>
+      <button class="btn grande claro" data-acao="menu">🏠 Menu inicial</button>
+    </div>
+  </section>
+</main>
+
+<!-- MODAL DE CONCLUSÃO -->
+<div id="modal" class="modal" hidden>
+  <div class="modal-caixa" role="dialog" aria-modal="true" aria-labelledby="modal-titulo">
+    <div id="modal-carimbo" class="carimbo">MISSÃO CUMPRIDA</div>
+    <div id="modal-estrelas" class="estrelas"></div>
+    <h3 id="modal-titulo"></h3>
+    <div id="modal-fala" class="fala-modal"></div>
+    <p id="modal-texto"></p>
+    <div id="modal-premio" class="premio"></div>
+    <div class="linha-botoes centro">
+      <button id="modal-ok" class="btn verde" data-acao="modalok">Continuar</button>
+      <button class="btn claro" data-acao="modalmapa">Voltar ao mapa</button>
+    </div>
+  </div>
+</div>
+
+<!-- AJUSTES: volume, legendas e acessibilidade -->
+<div id="config" class="modal" hidden>
+  <div class="modal-caixa" role="dialog" aria-modal="true" aria-labelledby="config-titulo">
+    <h3 id="config-titulo">⚙ Ajustes</h3>
+    <div class="campo"><label for="cfg-volume">Volume: <output id="cfg-volume-v">70</output>%</label><input id="cfg-volume" type="range" min="0" max="100" step="5"></div>
+    <label class="chk"><input id="cfg-mudo" type="checkbox"> Silenciar sons</label>
+    <label class="chk"><input id="cfg-musica" type="checkbox"> Música ambiente de suspense</label>
+    <label class="chk"><input id="cfg-legendas" type="checkbox"> Legendas dos sons</label>
+    <label class="chk"><input id="cfg-contraste" type="checkbox"> Alto contraste</label>
+    <label class="chk"><input id="cfg-anim" type="checkbox"> Reduzir animações</label>
+    <div class="campo"><label for="cfg-texto">Tamanho do texto: <output id="cfg-texto-v">100</output>%</label><input id="cfg-texto" type="range" min="90" max="140" step="10"></div>
+    <button class="btn verde" data-acao="configfechar">Fechar</button>
+  </div>
+</div>
+
+<div id="legenda" class="legenda" aria-live="polite" hidden></div>
+<div id="fx" class="fx" aria-hidden="true"></div>
+<div id="cortina" class="cortina"></div>
+
+<script src="../js/esquema.js?v=3"></script>
+<script src="../js/banco.js?v=3"></script>
+<script src="../js/personagens.js?v=3"></script>
+<script src="../js/narrativa.js?v=3"></script>
+<script src="../js/dados.js?v=3"></script>
+<script src="../js/audio.js?v=3"></script>
+<script>
+/* Diagnóstico: avisa na tela se algum arquivo do jogo faltar ou estiver desatualizado no servidor. */
+(function () {
+  var falta = [];
+  ['Banco', 'Avatar', 'Som', 'MISSOES', 'CENAS', 'ESQUEMA_INICIAL'].forEach(function (n) { try { if (typeof eval(n) === 'undefined') falta.push(n); } catch (e) { falta.push(n); } });
+  if (falta.length) { var s = document.getElementById('status-sql'); s.textContent = '⚠ Arquivos faltando ou desatualizados (' + falta.join(', ') + '). Envie TODOS os arquivos da pasta ao GitHub e aperte Ctrl+F5.'; s.className = 'status pilula erro'; }
+})();
+</script>
+<script src="../js/jogo.js?v=3"></script>
+</body>
+</html>
